@@ -253,13 +253,20 @@ For $N=10$ and $M=20$, $\tau^{*}$ averaged 0.963 on QWS (0.942--0.975) and 0.993
 \subsection{Success Rate vs Tightness}
 Fig.~\ref{fig:success} gives the main result. Greedy-Local meets both limits up to $\rho=0.98$ but fails at $\rho=1$ (3\% success on QWS, 27\% on WS-DREAM). Random search collapses at $\rho=0.95$ on QWS (3\%) and declines to 60\% at $\rho=0.98$ on WS-DREAM. Greedy-Repair, the GA and GA+Greedy keep 100\% success up to $\rho=0.98$ on both datasets. At the feasibility limit $\rho=1$, success is 90\% for Greedy-Repair on QWS and 100\% on WS-DREAM, 87\% and 100\% for the GA, and 97\% and 100\% for GA+Greedy. With 30 instances these differences rest on one to four instances and none is significant (GA against Greedy-Repair on QWS: 1 better, 4 worse, $p=0.44$).
 
-Because 30 instances give success rates with roughly $\pm$16\,pp confidence intervals, the band $\rho\in\{0.98,0.99,1.0\}$ was repeated over 150 instances (Table~\ref{tab:limit}). Up to $\rho=0.99$ every core composer stays at 100\% success on both datasets. At the limit on QWS, Greedy-Repair reaches 84\%, the GA 88\%, GA+Greedy 90\% and the mild penalty 95\%; on WS-DREAM, Greedy-Repair and GA+Greedy reach 100\%, the GA 96\% and the mild penalty 97\%. GA+Greedy beats Greedy-Repair on QWS (10 against 0 instances better, $p=0.002$). The GA and Greedy-Repair do not differ significantly on QWS (18 against 17, $p=0.33$), while on WS-DREAM Greedy-Repair is better than the GA (10 against 1, $p=0.003$).
+Because 30 instances give success rates with roughly $\pm$16\,pp confidence intervals, the band $\rho\in\{0.98,0.99,1.0\}$ was repeated over 150 instances (Table~\ref{tab:limit}, Fig.~\ref{fig:limitbars}). Up to $\rho=0.99$ every core composer stays at 100\% success on both datasets. At the limit on QWS, Greedy-Repair reaches 84\%, the GA 88\%, GA+Greedy 90\% and the mild penalty 95\%; on WS-DREAM, Greedy-Repair and GA+Greedy reach 100\%, the GA 96\% and the mild penalty 97\%. GA+Greedy beats Greedy-Repair on QWS (10 against 0 instances better, $p=0.002$). The GA and Greedy-Repair do not differ significantly on QWS (18 against 17, $p=0.33$), while on WS-DREAM Greedy-Repair is better than the GA (10 against 1, $p=0.003$).
 
 \begin{table}[t]
 \centering
 \caption{Success Rate Near the Limit over 150 Instances (E8). GL = Greedy-Local, GR = Greedy-Repair, G+G = GA+Greedy, $\lambda=1$ = GA with a Static Penalty $\lambda=1$}\label{tab:limit}
 \resizebox{\columnwidth}{!}{\input{tables/limit.tex}}
 \end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{limit_bars}
+\caption{Success at the feasibility limit $\rho=1$ over 150 instances per dataset (E8).}
+\label{fig:limitbars}
+\end{figure}
 
 \subsection{Solution Quality and Runtime}
 Table~\ref{tab:gapruntime} shows that the three main composers return the optimum at every level up to $\rho=0.98$ (mean gap below 0.001\%). Random search stays 1.4--6.6\% from the optimum while it still succeeds. Greedy-Repair runs in 0.2--0.3\,ms, compared with 4.5--10.5\,ms for the exact solver, 19--21\,ms for GA+Greedy and 26--32\,ms for the GA.
@@ -271,7 +278,7 @@ Table~\ref{tab:gapruntime} shows that the three main composers return the optimu
 \end{table}
 
 \subsection{Scalability}
-Table~\ref{tab:scale} shows scaling at $\rho=0.95$. Greedy-Repair, the GA and GA+Greedy keep 100\% success at every size on both datasets, and so does Greedy-Local at this tightness. Random fails for $N\ge20$ on QWS and falls to 53\% at $N=40$ on WS-DREAM. Greedy-Repair and GA+Greedy stay at the optimum, and the GA's mean gap is at most 0.002\%. At $N=40$, Greedy-Repair needs 0.2\,ms on QWS, against 23\,ms for the MILP, 27\,ms for GA+Greedy and 85\,ms for the GA.
+Table~\ref{tab:scale} and Fig.~\ref{fig:runtime} show scaling at $\rho=0.95$. Greedy-Repair, the GA and GA+Greedy keep 100\% success at every size on both datasets, and so does Greedy-Local at this tightness. Random fails for $N\ge20$ on QWS and falls to 53\% at $N=40$ on WS-DREAM. Greedy-Repair and GA+Greedy stay at the optimum, and the GA's mean gap is at most 0.002\%. At $N=40$, Greedy-Repair needs 0.2\,ms on QWS, against 23\,ms for the MILP, 27\,ms for GA+Greedy and 85\,ms for the GA.
 
 \begin{table}[t]
 \centering
@@ -279,14 +286,28 @@ Table~\ref{tab:scale} shows scaling at $\rho=0.95$. Greedy-Repair, the GA and GA
 \resizebox{\columnwidth}{!}{\input{tables/scale.tex}}
 \end{table}
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{runtime_tasks}
+\caption{Mean runtime against the number of tasks $N$ ($M=20$, $\rho=0.95$, log scales).}
+\label{fig:runtime}
+\end{figure}
+
 \subsection{Whole-Dataset Instances}
-Table~\ref{tab:e7} repeats the sweep with almost the entire dataset inside one problem: 2,500 services as $10\times250$ or $50\times50$ on QWS, and 5,500 as $10\times550$ or $50\times110$ on WS-DREAM. Up to $\rho=0.98$ every core composer solves every instance; Greedy-Repair and GA+Greedy return the optimum, and the GA stays within a mean gap of 0.17\%. At $\rho=1$, Greedy-Repair and GA+Greedy reach 83--93\% on QWS and 100\% on WS-DREAM, while the plain GA drops to 0--20\% on QWS and 40--83\% on WS-DREAM: its fixed budget does not scale to these search spaces.
+Table~\ref{tab:e7} and Fig.~\ref{fig:e7bars} repeat the sweep with almost the entire dataset inside one problem: 2,500 services as $10\times250$ or $50\times50$ on QWS, and 5,500 as $10\times550$ or $50\times110$ on WS-DREAM. Up to $\rho=0.98$ every core composer solves every instance; Greedy-Repair and GA+Greedy return the optimum, and the GA stays within a mean gap of 0.17\%. At $\rho=1$, Greedy-Repair and GA+Greedy reach 83--93\% on QWS and 100\% on WS-DREAM, while the plain GA drops to 0--20\% on QWS and 40--83\% on WS-DREAM: its fixed budget does not scale to these search spaces.
 
 \begin{table}[t]
 \centering
 \caption{Success Rate on Whole-Dataset Instances (E7). G-Repair = Greedy-Repair, G+G = GA+Greedy}\label{tab:e7}
 \resizebox{\columnwidth}{!}{\input{tables/e7.tex}}
 \end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{e7_bars}
+\caption{Success at $\rho=1$ on whole-dataset instances (E7, 30 instances per size).}
+\label{fig:e7bars}
+\end{figure}
 
 \subsection{Single vs Combined Constraints}
 For each constraint subset $S$ we bisect its own critical tightness $\tau^{*}_S$, tightening only the attributes in $S$ and leaving the other at $\tau=0$ (Table~\ref{tab:critical}). A single attribute always reaches $\tau^{*}_S=1$: picking each task's own best service attains that attribute's best aggregate, so a lone constraint can never make the problem infeasible. Hardness comes from combining the two: the joint limit is 0.963 on QWS and 0.993 on WS-DREAM. At exactly $\tau^{*}$ (Fig.~\ref{fig:combinations}), the joint constraint is the hardest case for every composer: Greedy-Repair succeeds on 90\% of instances on QWS and 100\% on WS-DREAM, the GA on 87\% and 100\%, and GA+Greedy on 97\% and 100\%, while on a single attribute every core composer succeeds on all instances. Greedy-Local fails mainly on latency in both datasets (90\% of its joint-constraint failures on QWS, 95\% on WS-DREAM), and with the latency constraint alone it succeeds on only 13\% and 30\% of instances.
@@ -298,9 +319,16 @@ For each constraint subset $S$ we bisect its own critical tightness $\tau^{*}_S$
 \end{table}
 
 \subsection{GA Constraint Handling and Convergence}
-We also compared Deb's rules with static penalties $\lambda=1,10,100$ on the same 30 instances. All variants reach 100\% at $\rho=0.9$ and $0.95$. At $\rho=1$, Deb's rules reached 87\% (QWS) and 100\% (WS-DREAM), the penalties 87--93\% and 97--100\%, and GA+Greedy 97\% and 100\%. These differences lie within the $\pm$16\,pp interval of 30 runs, and the paired comparison of $\lambda=1$ against Deb's rules is not significant at 30 instances (5 against 1 better instances on QWS, $p=0.25$). Over the 150 instances of E8, $\lambda=1$ leads Deb's rules on QWS (21 against 8, $p=0.009$) but not on WS-DREAM ($p=0.30$). We therefore keep Deb's rules as the default and report the mild penalty as an alternative rather than a consistent improvement.
+We also compared Deb's rules with static penalties $\lambda=1,10,100$ on the same 30 instances (Fig.~\ref{fig:handling}). All variants reach 100\% at $\rho=0.9$ and $0.95$. At $\rho=1$, Deb's rules reached 87\% (QWS) and 100\% (WS-DREAM), the penalties 87--93\% and 97--100\%, and GA+Greedy 97\% and 100\%. These differences lie within the $\pm$16\,pp interval of 30 runs, and the paired comparison of $\lambda=1$ against Deb's rules is not significant at 30 instances (5 against 1 better instances on QWS, $p=0.25$). Over the 150 instances of E8, $\lambda=1$ leads Deb's rules on QWS (21 against 8, $p=0.009$) but not on WS-DREAM ($p=0.30$). We therefore keep Deb's rules as the default and report the mild penalty as an alternative rather than a consistent improvement.
 
 Fig.~\ref{fig:conv} shows convergence at $N=20$, $M=30$, $\rho=0.95$. The plain GA has a feasible solution in all runs by generation 25 on QWS and by generation 10 on WS-DREAM, reaches a mean $U/U^{*}$ of 0.995 (QWS) and 0.998 (WS-DREAM) by generation 50, and 1.000 by generation 200. The hybrid starts at the optimum in this setting.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{handling_bars}
+\caption{GA constraint handling: success at $\rho=1$ with Deb's rules, static penalties $\lambda$ and the hybrid (E5, 30 instances).}
+\label{fig:handling}
+\end{figure}
 
 \begin{figure}[t]
 \centering

@@ -124,6 +124,83 @@ def fig_convergence() -> None:
     save(fig, "convergence")
 
 
+DATASET_COLORS = {"qws": "#2564a5", "wsdream": "#008061"}
+
+
+def bars(ax, groups: list[str], series: dict[str, list[float]], colors: dict[str, str]) -> None:
+    """Grouped success-rate bars with a percentage label on each bar."""
+    x = np.arange(len(groups))
+    width = 0.8 / len(series)
+    for k, (name, vals) in enumerate(series.items()):
+        pos = x + (k - (len(series) - 1) / 2) * width
+        ax.bar(pos, vals, width=width * 0.92, color=colors[name], label=name)
+        for xp, v in zip(pos, vals):
+            ax.text(xp, v + 0.02, f"{v:.0%}", ha="center", va="bottom", fontsize=5)
+    ax.set_xticks(x, groups)
+    ax.set_ylim(0, 1.13)
+    ax.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
+    ax.grid(axis="y", alpha=0.3)
+    ax.set_axisbelow(True)
+
+
+def by_dataset(name: str, label: float, algorithms: list[str], level: float | None = None):
+    """Success rate per dataset for each algorithm at one sweep value."""
+    out = {}
+    for k, ds in DATASETS.items():
+        s = table(k, name)
+        if level is not None:
+            s = s[s["level"] == level]
+        s = s[np.isclose(s["label"].astype(float), label)].set_index("algorithm")
+        out[ds] = [float(s.loc[a, "success_rate"]) for a in algorithms]
+    return out
+
+
+def fig_limit_bars() -> None:
+    """E8: success at rho = 1 over 150 instances, every composer on both datasets."""
+    names = ["Greedy-Local", "Greedy-Repair", "GA", "GA (penalty λ=1)", "GA+Greedy"]
+    ticks = ["Greedy-\nLocal", "Greedy-\nRepair", "GA\n(Deb)", "GA\n" r"$\lambda=1$", "GA+\nGreedy"]
+    fig, ax = plt.subplots(figsize=(COLUMN, 1.75))
+    bars(ax, ticks, by_dataset("E8_limit", 1.0, names),
+         {DATASETS[k]: c for k, c in DATASET_COLORS.items()})
+    ax.set_ylabel(r"Success at $\rho=1$")
+    ax.legend(loc="upper left", ncol=2, bbox_to_anchor=(0, 1.2))
+    fig.tight_layout(pad=0.3)
+    save(fig, "limit_bars")
+
+
+def fig_e7_bars() -> None:
+    """E7: success of the core composers at rho = 1 on whole-dataset instances."""
+    groups, series = [], {n: [] for n in CORE}
+    for k, ds in DATASETS.items():
+        s = table(k, "E7_full")
+        s = s[s["level"] == 1.0]
+        for size in sorted(s["label"].unique()):
+            groups.append(f"{ds}\n{size.replace('x', '×')}")
+            d = s[s["label"] == size].set_index("algorithm")
+            for n in CORE:
+                series[n].append(float(d.loc[n, "success_rate"]))
+    fig, ax = plt.subplots(figsize=(COLUMN, 1.75))
+    bars(ax, groups, series, {n: STYLE[n]["color"] for n in CORE})
+    ax.set_ylabel(r"Success at $\rho=1$")
+    ax.legend(loc="upper left", ncol=3, bbox_to_anchor=(0, 1.2))
+    fig.tight_layout(pad=0.3)
+    save(fig, "e7_bars")
+
+
+def fig_handling_bars() -> None:
+    """E5: success at rho = 1 for Deb's rules, static penalties and the hybrid."""
+    names = ["GA (Deb)", "GA (penalty λ=1)", "GA (penalty λ=10)", "GA (penalty λ=100)", "GA+Greedy"]
+    ticks = ["Deb", r"$\lambda=1$", r"$\lambda=10$", r"$\lambda=100$", "GA+\nGreedy"]
+    fig, ax = plt.subplots(figsize=(COLUMN, 1.6))
+    bars(ax, ticks, by_dataset("E5_handling", 1.0, names),
+         {DATASETS[k]: c for k, c in DATASET_COLORS.items()})
+    ax.set_ylabel(r"Success at $\rho=1$")
+    ax.legend(loc="upper left", ncol=2, bbox_to_anchor=(0, 1.2))
+    fig.tight_layout(pad=0.3)
+    save(fig, "handling_bars")
+
+
 def write_table(name: str, columns: str, header: str, rows: list[str]) -> None:
     body = "\n".join([rf"\begin{{tabular}}{{{columns}}}", r"\toprule", header, r"\midrule",
                       *rows, r"\bottomrule", r"\end{tabular}"])
@@ -311,6 +388,9 @@ def main() -> None:
     fig_constraints()
     fig_runtime()
     fig_convergence()
+    fig_limit_bars()
+    fig_e7_bars()
+    fig_handling_bars()
     table_success()
     table_gap_runtime()
     table_critical()
