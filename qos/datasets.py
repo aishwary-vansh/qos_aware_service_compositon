@@ -29,7 +29,6 @@ import pathlib
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.stats import rankdata
 
 from .model import ProblemInstance
 
@@ -40,10 +39,6 @@ DATASETS = ("qws", "wsdream")
 # column 7 is the separately measured Latency attribute, available for a
 # Response Time vs Latency check.
 QWS_LATENCY_COLUMNS = {"response_time": 0, "latency": 7}
-
-# AWS EC2 t3 on-demand prices, Linux, us-east-1, USD per hour:
-# nano, micro, small, medium, large, xlarge.
-EC2_T3_HOURLY_USD = np.array([0.0052, 0.0104, 0.0208, 0.0416, 0.0832, 0.1664])
 
 # WS-DREAM services observed successfully by fewer users than this are
 # treated as dead and dropped.
@@ -63,17 +58,6 @@ class ServicePool:
     @property
     def size(self) -> int:
         return self.reliability.size
-
-
-def price_by_throughput(throughput: np.ndarray) -> np.ndarray:
-    """Hourly price of the EC2 tier matching each service's throughput rank.
-
-    Services are split into equal-sized groups by throughput percentile, and
-    group k gets the k-th instance size. Ties share the average rank.
-    """
-    pct = (rankdata(throughput) - 0.5) / throughput.size
-    tier = np.minimum((pct * EC2_T3_HOURLY_USD.size).astype(int), EC2_T3_HOURLY_USD.size - 1)
-    return EC2_T3_HOURLY_USD[tier]
 
 
 @functools.lru_cache(maxsize=None)
@@ -107,18 +91,13 @@ def load_qws(path: pathlib.Path | None = None, latency: str = "response_time") -
 
 @functools.lru_cache(maxsize=None)
 def load_wsdream(directory: pathlib.Path | None = None) -> ServicePool:
-    """Load WS-DREAM dataset 1 and derive per-service reliability and cost."""
+    """Load WS-DREAM dataset 1 and derive per-service reliability."""
     directory = directory or DATA_DIR / "wsdream" / "dataset1"
     rt = np.loadtxt(directory / "rtMatrix.txt")
-    tp = np.loadtxt(directory / "tpMatrix.txt")
     valid = rt >= 0                       # -1 marks an invalid invocation
     success = valid.mean(axis=0)
     keep = success >= MIN_SUCCESS_RATIO
     user_latency = np.where(valid, rt * 1000.0, np.nan)[:, keep]
-    tp_valid = np.where(tp >= 0, tp, np.nan)[:, keep]
-    has_tp = ~np.isnan(tp_valid).all(axis=0)
-    tp_median = np.zeros(has_tp.size)     # no valid throughput: lowest tier
-    tp_median[has_tp] = np.nanmedian(tp_valid[:, has_tp], axis=0)
     return ServicePool(
         name="WS-DREAM",
         latency=np.nanmedian(user_latency, axis=0),

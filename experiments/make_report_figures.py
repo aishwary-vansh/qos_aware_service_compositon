@@ -65,7 +65,7 @@ def fig_success() -> None:
 
 
 def fig_constraints() -> None:
-    """Composer success at the all-three limit, for every constraint combination."""
+    """Composer success at the joint limit, for every constraint combination."""
     x = np.arange(len(MODES))
     width = 0.24
     fig, axes = plt.subplots(1, 2, figsize=(FULL, 1.75), sharey=True)
@@ -78,7 +78,7 @@ def fig_constraints() -> None:
                    label=name)
         ax.set_xticks(x, MODE_TICKS)
         ax.set_title(f"({'ab'[list(DATASETS).index(key)]}) {label}", loc="left")
-        ax.set_xlabel("Constraints tightened to the all-three limit")
+        ax.set_xlabel("Constraints tightened to the joint limit")
     axes[0].set_ylabel("Success rate")
     axes[0].set_ylim(0, 1.05)
     handles, labels = axes[0].get_legend_handles_labels()
@@ -182,11 +182,11 @@ def table_critical() -> None:
         rows.append(" & ".join(cells) + r" \\")
     header = "Dataset & " + " & ".join(MODE_TICKS) + r" \\"
     write_table("critical", "l" + "c" * len(MODES), header, rows)
-    # The all-three column must reproduce the E1 instances' tau_star.
+    # The joint (latency + reliability) column must reproduce the E1 instances' tau_star.
     for k in DATASETS:
         e1 = pd.read_csv(RESULTS / k / "raw" / "E1_relative.csv").drop_duplicates("seed")
         diff = abs(means[k]["latency + reliability"] - e1["tau_star"].mean())
-        print(f"  mask check ({k}): all-three tau mean vs E1 tau_star mean differ by {diff:.1e}")
+        print(f"  mask check ({k}): joint tau mean vs E1 tau_star mean differ by {diff:.1e}")
 
 
 def table_e7() -> None:

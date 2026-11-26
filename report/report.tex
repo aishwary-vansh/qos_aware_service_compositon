@@ -39,7 +39,7 @@ Sri City, India}
 \maketitle
 
 \begin{abstract}
-A composite cloud service must meet end-to-end limits on latency and reliability at the same time. We model candidate services as QoS vectors taken from two real datasets, QWS~2.0 and WS-DREAM, using measured response time and reliability. On these vectors we implement a greedy composer with constraint-aware repair and a genetic algorithm (GA). We compare their success rate and solution quality as the constraints tighten, measuring quality against the exact optimum from an integer program. Tightness is expressed relative to the feasibility limit of each instance. Over 4,920 problem instances (2,460 per dataset), both composers met both constraints in every instance up to 98\% of that limit, matching the optimum exactly in the main sweeps ($\rho\le0.98$). At the limit itself, Greedy-Repair succeeded in 90\% of instances on QWS and 100\% on WS-DREAM, against 87\%/100\% for the GA and 97\%/100\% for a GA seeded with the greedy result. Greedy-Repair ran in under 1\,ms, about 100 times faster than the GA. A single constraint never binds (its critical tightness is 1 by construction), and the both-constraint limit (0.963 on QWS, 0.993 on WS-DREAM) lies below every single attribute's, so the difficulty comes from combining constraints.
+A composite cloud service must meet end-to-end limits on latency and reliability at the same time. We model candidate services as QoS vectors taken from two real datasets, QWS~2.0 and WS-DREAM, using measured response time and reliability. On these vectors we implement a greedy composer with constraint-aware repair and a genetic algorithm (GA). We compare their success rate and solution quality as the constraints tighten, measuring quality against the exact optimum from an integer program. Tightness is expressed relative to the feasibility limit of each instance. Over 4,080 problem instances (2,040 per dataset), both composers met both constraints in every instance up to 98\% of that limit and matched the optimum in the main sweeps ($\rho\le0.98$). At the limit itself, Greedy-Repair succeeded in 90\% of instances on QWS and 100\% on WS-DREAM, against 87\%/100\% for the GA and 97\%/100\% for a GA seeded with the greedy result. Greedy-Repair ran in under 1\,ms, about 100 times faster than the GA. A single constraint never binds (its critical tightness is 1 by construction), and the joint limit (0.963 on QWS, 0.993 on WS-DREAM) lies below both single limits, so the difficulty comes from combining the constraints.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -49,7 +49,7 @@ QoS-aware service composition, cloud services, genetic algorithm, greedy algorit
 \section{Introduction}
 Cloud applications are increasingly built by chaining independent services. A workflow such as \emph{authenticate, fetch, process, store, notify} has one abstract task per step, and each task can be served by several functionally equivalent services that differ in Quality of Service (QoS). The composition problem is to select one candidate per task so that the whole workflow meets the end-to-end requirements of the user~\cite{sheng2014,jula2014}.
 
-\textbf{Research problem.} Composite cloud services must satisfy multiple QoS constraints simultaneously. The attributes conflict: the fastest services tend to be the least reliable. The search space also grows exponentially, so 10 tasks with 20 candidates each already allow about $10^{13}$ compositions.
+\textbf{Research problem.} Composite cloud services must satisfy multiple QoS constraints simultaneously. The attributes conflict: in 98\% of tasks on QWS and 94\% on WS-DREAM, the fastest candidate is not the most reliable one. The search space also grows exponentially, so 10 tasks with 20 candidates each already allow about $10^{13}$ compositions.
 
 \textbf{Research gap.} Student implementations of multi-constraint composition that handle latency and reliability together are still limited. Such implementations seldom use real QoS data, measure results against a proven optimum, or vary constraint tightness in a controlled way.
 
@@ -58,7 +58,7 @@ Cloud applications are increasingly built by chaining independent services. A wo
 \item an open Python implementation that enforces latency and reliability jointly, with a greedy composer that adds constraint-aware repair and a GA, both evaluated against an exact integer program;
 \item an evaluation on two real QoS datasets, QWS~2.0~\cite{almasri2007,almasri2008} and WS-DREAM~\cite{zheng2014}, using only measured attributes;
 \item a \emph{relative tightness} measure based on the feasibility limit of each instance, which places the comparison where the constraints actually bind;
-\item evidence on both datasets that a single constraint alone never binds, and that the both-constraint limit (0.963 on QWS and 0.993 on WS-DREAM) lies below every single attribute's limit, so the difficulty comes from combining constraints;
+\item evidence on both datasets that a single constraint alone never binds, and that the joint limit (0.963 on QWS and 0.993 on WS-DREAM) lies below both single limits, so the difficulty comes from combining constraints;
 \end{itemize}
 
 \section{Related Work}\label{sec:related}
@@ -70,7 +70,7 @@ Surveys by Sheng \emph{et al.}~\cite{sheng2014} and Jula \emph{et al.}~\cite{jul
 
 \textbf{Evolutionary methods.} Canfora \emph{et al.}~\cite{canfora2005} showed that a GA is a practical alternative to integer programming for composition. Deb~\cite{deb2000} proposed parameter-free feasibility rules for constraint handling in GAs, which we compare with static penalties.
 
-\textbf{Real QoS data.} QWS~\cite{almasri2007,almasri2008} and WS-DREAM~\cite{zheng2014} are the most widely used public collections of measured web-service QoS. Neither records a price; following the common practice of studies that focus on directly measured attributes, we restrict our evaluation to the latency and reliability values present in both datasets.
+\textbf{Real QoS data.} QWS~\cite{almasri2007,almasri2008} and WS-DREAM~\cite{zheng2014} are the most widely used public collections of measured web-service QoS. Neither records a price, so we evaluate only the latency and reliability values that both datasets measure.
 
 \section{Problem Formulation}\label{sec:problem}
 
@@ -193,7 +193,7 @@ Constraint handling & Deb's rules (default), or penalty $U-\lambda V$ \\
 \end{table}
 
 \subsection{Reference Solvers}
-\textbf{Optimal-MILP} solves the 0-1 program with variables $x_{ij}$: maximize $\sum_{ij} u_{ij}x_{ij}$ subject to $\sum_j x_{ij}=1$ for every task and two linear QoS rows, with reliability in log form. All terms are linear, so the model is exact. We solve it with HiGHS~\cite{huangfu2018} through SciPy~\cite{virtanen2020}. It gives the optimum $U^{*}$ (within HiGHS's default relative gap of 0.01\%, so a heuristic can exceed $U^{*}$ by at most that margin, as happened in 20 of over 25,000 runs) and proves infeasibility, and unit tests confirm that it agrees with brute-force enumeration. \textbf{Random} search keeps the best of 30,000 uniform samples, close to the worst-case GA budget of 29,500 evaluations.
+\textbf{Optimal-MILP} solves the 0-1 program with variables $x_{ij}$: maximize $\sum_{ij} u_{ij}x_{ij}$ subject to $\sum_j x_{ij}=1$ for every task and two linear QoS rows, with reliability in log form. All terms are linear, so the model is exact. We solve it with HiGHS~\cite{huangfu2018} through SciPy~\cite{virtanen2020}. It gives the optimum $U^{*}$ (within HiGHS's default relative gap of 0.01\%, so a heuristic can exceed $U^{*}$ by at most that margin, as happened in 13 of 21,720 runs) and proves infeasibility, and unit tests confirm that it agrees with brute-force enumeration. \textbf{Random} search keeps the best of 30,000 uniform samples, close to the worst-case GA budget of 29,500 evaluations.
 
 \begin{figure*}[t]
 \centering
@@ -205,7 +205,7 @@ Constraint handling & Deb's rules (default), or penalty $U-\lambda V$ \\
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{constraint_combinations}
-\caption{Success rate when a single constraint or both constraints together are tightened to the both-constraint limit $\tau^{*}$, on (a) QWS 2.0 and (b) WS-DREAM.}
+\caption{Success rate when a single constraint or both constraints together are tightened to the joint limit $\tau^{*}$, on (a) QWS 2.0 and (b) WS-DREAM.}
 \label{fig:combinations}
 \end{figure*}
 
@@ -243,17 +243,17 @@ We used a custom Python model rather than CloudSim~\cite{calheiros2011}, as the 
 \subsection{Metrics and Experiments}
 \emph{Success rate} is the share of solvable instances for which a composer returns a feasible composition. \emph{Optimality gap} is $(U^{*}-U)/U^{*}$ over successful runs. \emph{Runtime} is the wall-clock time per instance.
 
-Each setting uses 30 instances with fixed seeds (2,460 per dataset, including the sweeps below). The default size is $N=10$, $M=20$. We sweep absolute $\tau$ (12 levels) and relative $\rho$ (8 levels); scale $N\in\{5,10,20,40\}$ and $M\in\{10,20,50,100\}$ at $\rho=0.95$; tighten each single constraint and both together at $0.9$ and $1.0$ times the both-constraint limit $\tau^{*}$ (a $1.2$ level would exceed the valid range $[0,1]$ and is clamped to $\tau=1$, where a single constraint is feasible by construction, so we measure each subset's own critical tightness $\tau^{*}_S$ by bisection instead); compare constraint handling; and record GA convergence at $N=20$, $M=30$. The $\rho\in\{0.98,0.99,1.0\}$ band is repeated over 150 instances, and $\rho\in\{0.95,1.0\}$ is repeated with skewed utility weights. We label the experiments E1 (tightness), E2 (tasks), E3 (candidates), E4 (constraint subsets), E5 (handling), E6 (convergence), E7 (whole-dataset), E8 (150-instance limit band) and E9 (weights). E1, E4 and E5 share the same 30 instances, so their comparisons are paired. Paired Wilcoxon signed-rank tests compare quality; their $p$-values are not corrected for multiple comparisons.
+Each setting uses 30 instances with fixed seeds (2,040 per dataset, including the sweeps below). The default size is $N=10$, $M=20$. We sweep absolute $\tau$ (12 levels) and relative $\rho$ (8 levels); scale $N\in\{5,10,20,40\}$ and $M\in\{10,20,50,100\}$ at $\rho=0.95$; tighten each single constraint and both together at $0.9$ and $1.0$ times the joint limit $\tau^{*}$ (a $1.2$ level would exceed the valid range $[0,1]$ and is clamped to $\tau=1$, where a single constraint is feasible by construction, so we measure each subset's own critical tightness $\tau^{*}_S$ by bisection instead); compare constraint handling; and record GA convergence at $N=20$, $M=30$. The $\rho\in\{0.98,0.99,1.0\}$ band is repeated over 150 instances, and $\rho\in\{0.95,1.0\}$ is repeated with skewed utility weights. We label the experiments E1 (tightness), E2 (tasks), E3 (candidates), E4 (constraint subsets), E5 (handling), E6 (convergence), E7 (whole-dataset), E8 (150-instance limit band) and E9 (weights). E1, E4 and E5 share the same 30 instances, so their comparisons are paired. Paired Wilcoxon signed-rank tests compare quality; their $p$-values are not corrected for multiple comparisons.
 
 \section{Results and Analysis}\label{sec:results}
 
 \subsection{Feasibility Limit}
-For $N=10$ and $M=20$, $\tau^{*}$ averaged 0.963 on QWS (0.942--0.975) and 0.993 on WS-DREAM (0.987--0.997). On QWS, all 30 instances were solvable up to $\tau=0.85$ and most at $\tau=0.9$. The constraints therefore bind only in a narrow band of high $\tau$, which is why the rest of the evaluation uses $\rho$. No composer ever claimed feasibility on an unsolvable instance.
+For $N=10$ and $M=20$, $\tau^{*}$ averaged 0.963 on QWS (0.942--0.975) and 0.993 on WS-DREAM (0.987--0.997). On both datasets all 30 instances were solvable at every absolute level up to $\tau=0.9$. The constraints therefore bind only in a narrow band of high $\tau$, which is why the rest of the evaluation uses $\rho$. No composer ever claimed feasibility on an unsolvable instance.
 
 \subsection{Success Rate vs Tightness}
-Fig.~\ref{fig:success} gives the main result. Greedy-Local starts failing at $\rho=0.95$ on QWS and at $\rho=0.98$ on WS-DREAM, because its unconstrained choice breaks the limits. Random search collapses at $\rho=0.95$ on QWS and at $\rho=0.98$ on WS-DREAM. Greedy-Repair, the GA and GA+Greedy keep 100\% success up to $\rho=0.98$ on both datasets. At the feasibility limit $\rho=1$, success is 90\% for Greedy-Repair on QWS and 100\% on WS-DREAM, 87\% and 100\% for the GA, and 97\% and 100\% for GA+Greedy. The hybrid beats Greedy-Repair on 3 instances and loses on none on QWS ($p=0.125$); on WS-DREAM all three composers are identical at 100\%. The GA's lead over Greedy-Repair is not significant on either dataset.
+Fig.~\ref{fig:success} gives the main result. Greedy-Local meets both limits up to $\rho=0.98$ but fails at $\rho=1$ (3\% success on QWS, 27\% on WS-DREAM). Random search collapses at $\rho=0.95$ on QWS (3\%) and declines to 60\% at $\rho=0.98$ on WS-DREAM. Greedy-Repair, the GA and GA+Greedy keep 100\% success up to $\rho=0.98$ on both datasets. At the feasibility limit $\rho=1$, success is 90\% for Greedy-Repair on QWS and 100\% on WS-DREAM, 87\% and 100\% for the GA, and 97\% and 100\% for GA+Greedy. With 30 instances these differences rest on one to four instances and none is significant (GA against Greedy-Repair on QWS: 1 better, 4 worse, $p=0.44$).
 
-Because 30 instances give success rates with roughly $\pm$16\,pp confidence intervals, the band $\rho\in\{0.98,0.99,1.0\}$ was repeated over 150 instances (Table~\ref{tab:limit}). Up to $\rho=0.99$ every core composer stays at 100\% success on both datasets. At the limit, Greedy-Repair drops to 84\% (QWS) and stays at 100\% (WS-DREAM), the GA reaches 88\% and 96\%, and GA+Greedy and the mild penalty reach 90\% and 95\% on QWS, while all three reach at least 97\% on WS-DREAM. GA+Greedy beats Greedy-Repair on QWS ($p<10^{-4}$), and on WS-DREAM all three core composers are equivalent.
+Because 30 instances give success rates with roughly $\pm$16\,pp confidence intervals, the band $\rho\in\{0.98,0.99,1.0\}$ was repeated over 150 instances (Table~\ref{tab:limit}). Up to $\rho=0.99$ every core composer stays at 100\% success on both datasets. At the limit on QWS, Greedy-Repair reaches 84\%, the GA 88\%, GA+Greedy 90\% and the mild penalty 95\%; on WS-DREAM, Greedy-Repair and GA+Greedy reach 100\%, the GA 96\% and the mild penalty 97\%. GA+Greedy beats Greedy-Repair on QWS (10 against 0 instances better, $p=0.002$). The GA and Greedy-Repair do not differ significantly on QWS (18 against 17, $p=0.33$), while on WS-DREAM Greedy-Repair is better than the GA (10 against 1, $p=0.003$).
 
 \begin{table}[t]
 \centering
@@ -262,7 +262,7 @@ Because 30 instances give success rates with roughly $\pm$16\,pp confidence inte
 \end{table}
 
 \subsection{Solution Quality and Runtime}
-Table~\ref{tab:gapruntime} shows that the three main composers return exactly the optimum at every level up to $\rho=0.98$ (mean gap 0\%). Random search stays 2.7--6.2\% from the optimum while it still succeeds. Greedy-Repair runs in under 1\,ms, compared with 6--14\,ms for the exact solver, 21--31\,ms for GA+Greedy and 28--45\,ms for the GA.
+Table~\ref{tab:gapruntime} shows that the three main composers return the optimum at every level up to $\rho=0.98$ (mean gap below 0.001\%). Random search stays 1.4--6.6\% from the optimum while it still succeeds. Greedy-Repair runs in 0.2--0.3\,ms, compared with 4.5--10.5\,ms for the exact solver, 19--21\,ms for GA+Greedy and 26--32\,ms for the GA.
 
 \begin{table}[t]
 \centering
@@ -271,7 +271,7 @@ Table~\ref{tab:gapruntime} shows that the three main composers return exactly th
 \end{table}
 
 \subsection{Scalability}
-Table~\ref{tab:scale} shows scaling at $\rho=0.95$. Greedy-Repair, the GA and GA+Greedy keep 100\% success at every size on both datasets. Greedy-Local drops to 43\% at $N=40$ on QWS, and Random fails for $N\ge10$ on QWS. Gaps stay below 0.006\% for Greedy-Repair and GA+Greedy and at most 0.03\% for the GA. At $N=40$, Greedy-Repair needs 0.4\,ms on QWS, against 25\,ms for the MILP, 32\,ms for GA+Greedy and 124\,ms for the GA.
+Table~\ref{tab:scale} shows scaling at $\rho=0.95$. Greedy-Repair, the GA and GA+Greedy keep 100\% success at every size on both datasets, and so does Greedy-Local at this tightness. Random fails for $N\ge20$ on QWS and falls to 53\% at $N=40$ on WS-DREAM. Greedy-Repair and GA+Greedy stay at the optimum, and the GA's mean gap is at most 0.002\%. At $N=40$, Greedy-Repair needs 0.2\,ms on QWS, against 23\,ms for the MILP, 27\,ms for GA+Greedy and 85\,ms for the GA.
 
 \begin{table}[t]
 \centering
@@ -280,7 +280,7 @@ Table~\ref{tab:scale} shows scaling at $\rho=0.95$. Greedy-Repair, the GA and GA
 \end{table}
 
 \subsection{Whole-Dataset Instances}
-Table~\ref{tab:e7} repeats the sweep with almost the entire dataset inside one problem: 2,500 services as $10\times250$ or $50\times50$ on QWS, and 5,500 as $10\times550$ or $50\times110$ on WS-DREAM. Up to $\rho=0.98$ Greedy-Repair and GA+Greedy still solve every instance and the GA keeps 97--100\% with mean gaps below 0.5\%; at $\rho=1$ success drops for all composers: Greedy-Repair and GA+Greedy reach 63--70\% on QWS and 90\% on WS-DREAM, while the plain GA fails almost everywhere (0--23\%).
+Table~\ref{tab:e7} repeats the sweep with almost the entire dataset inside one problem: 2,500 services as $10\times250$ or $50\times50$ on QWS, and 5,500 as $10\times550$ or $50\times110$ on WS-DREAM. Up to $\rho=0.98$ every core composer solves every instance; Greedy-Repair and GA+Greedy return the optimum, and the GA stays within a mean gap of 0.17\%. At $\rho=1$, Greedy-Repair and GA+Greedy reach 83--93\% on QWS and 100\% on WS-DREAM, while the plain GA drops to 0--20\% on QWS and 40--83\% on WS-DREAM: its fixed budget does not scale to these search spaces.
 
 \begin{table}[t]
 \centering
@@ -289,7 +289,7 @@ Table~\ref{tab:e7} repeats the sweep with almost the entire dataset inside one p
 \end{table}
 
 \subsection{Single vs Combined Constraints}
-For each constraint subset $S$ we bisect its own critical tightness $\tau^{*}_S$, tightening only the attributes in $S$ and leaving the others at $\tau=0$ (Table~\ref{tab:critical}). A single attribute always reaches $\tau^{*}_S=1$: picking each task's own best service attains that attribute's best aggregate, so a lone constraint can never make the problem infeasible. Hardness comes from combining attributes. The joint latency-and-reliability limit is 0.963 on QWS and 0.993 on WS-DREAM, confirming that the full constraint combination lies below every individual limit. At exactly $\tau^{*}$ (Fig.~\ref{fig:combinations}), the combined constraint is the hardest case for every composer: Greedy-Repair succeeds on 90\% of instances on QWS and 100\% on WS-DREAM, the GA on 87\% and 100\%, and GA+Greedy on 97\% and 100\%, while on a single attribute every composer succeeds on all instances. Greedy-Local fails on different attributes in each dataset, mainly reliability on QWS and latency on WS-DREAM.
+For each constraint subset $S$ we bisect its own critical tightness $\tau^{*}_S$, tightening only the attributes in $S$ and leaving the other at $\tau=0$ (Table~\ref{tab:critical}). A single attribute always reaches $\tau^{*}_S=1$: picking each task's own best service attains that attribute's best aggregate, so a lone constraint can never make the problem infeasible. Hardness comes from combining the two: the joint limit is 0.963 on QWS and 0.993 on WS-DREAM. At exactly $\tau^{*}$ (Fig.~\ref{fig:combinations}), the joint constraint is the hardest case for every composer: Greedy-Repair succeeds on 90\% of instances on QWS and 100\% on WS-DREAM, the GA on 87\% and 100\%, and GA+Greedy on 97\% and 100\%, while on a single attribute every core composer succeeds on all instances. Greedy-Local fails mainly on latency in both datasets (90\% of its joint-constraint failures on QWS, 95\% on WS-DREAM), and with the latency constraint alone it succeeds on only 13\% and 30\% of instances.
 
 \begin{table}[t]
 \centering
@@ -298,9 +298,9 @@ For each constraint subset $S$ we bisect its own critical tightness $\tau^{*}_S$
 \end{table}
 
 \subsection{GA Constraint Handling and Convergence}
-We also compared Deb's rules with static penalties $\lambda=1,10,100$ on the same 30 instances. All variants reach 100\% at $\rho=0.9$ and $0.95$. At $\rho=1$, Deb's rules reached 87\% (QWS) and 100\% (WS-DREAM), the penalties varied similarly, and GA+Greedy 97\% and 100\%. These differences lie within the $\pm$16\,pp interval of 30 runs. Over the 150 instances of E8, $\lambda=1$ leads Deb's rules on QWS but not on WS-DREAM. We therefore keep Deb's rules as the default and report the mild penalty as an alternative rather than a consistent improvement.
+We also compared Deb's rules with static penalties $\lambda=1,10,100$ on the same 30 instances. All variants reach 100\% at $\rho=0.9$ and $0.95$. At $\rho=1$, Deb's rules reached 87\% (QWS) and 100\% (WS-DREAM), the penalties 87--93\% and 97--100\%, and GA+Greedy 97\% and 100\%. These differences lie within the $\pm$16\,pp interval of 30 runs, and the paired comparison of $\lambda=1$ against Deb's rules is not significant at 30 instances (5 against 1 better instances on QWS, $p=0.25$). Over the 150 instances of E8, $\lambda=1$ leads Deb's rules on QWS (21 against 8, $p=0.009$) but not on WS-DREAM ($p=0.30$). We therefore keep Deb's rules as the default and report the mild penalty as an alternative rather than a consistent improvement.
 
-Fig.~\ref{fig:conv} shows convergence at $N=20$, $M=30$, $\rho=0.95$. The plain GA has a feasible solution in all runs by generation 25 on both datasets, reaches a mean $U/U^{*}$ of 0.990 (QWS) and 0.996 (WS-DREAM) by generation 50, and about 1.000 by generation 200. The hybrid starts at the optimum in this setting.
+Fig.~\ref{fig:conv} shows convergence at $N=20$, $M=30$, $\rho=0.95$. The plain GA has a feasible solution in all runs by generation 25 on QWS and by generation 10 on WS-DREAM, reaches a mean $U/U^{*}$ of 0.995 (QWS) and 0.998 (WS-DREAM) by generation 50, and 1.000 by generation 200. The hybrid starts at the optimum in this setting.
 
 \begin{figure}[t]
 \centering
@@ -310,7 +310,7 @@ Fig.~\ref{fig:conv} shows convergence at $N=20$, $M=30$, $\rho=0.95$. The plain 
 \end{figure}
 
 \subsection{Utility Weights}
-All experiments above use equal weights. Repeating $\rho\in\{0.95,1.0\}$ with one weight raised to $0.7$ (Table~\ref{tab:weights}) shows that Greedy-Repair's success at the limit ranges from 83\% to 90\% on QWS (against 90\% at equal weights), because repair follows the utility, not the constraints. GA+Greedy stays at 97\% across both weight settings on QWS and at 100\% on WS-DREAM, and all gaps remain near zero, so the quality conclusions are unchanged; only the success ranking near the limit is weight-sensitive.
+All experiments above use equal weights. Repeating $\rho\in\{0.95,1.0\}$ with one weight raised to $0.7$ (Table~\ref{tab:weights}) changes Greedy-Repair's success at the limit to 83--90\% on QWS (90\% at equal weights) and 97--100\% on WS-DREAM, because repair follows the utility, not the constraints. GA+Greedy stays at 97\% on QWS and 100\% on WS-DREAM, the GA at 87\% and 100\%, and mean gaps stay below 0.04\%, so the conclusions are unchanged.
 
 \begin{table}[t]
 \centering
@@ -319,16 +319,16 @@ All experiments above use equal weights. Repeating $\rho\in\{0.95,1.0\}$ with on
 \end{table}
 
 \section{Discussion}\label{sec:discussion}
-The two requested composers behave differently. \textbf{Greedy-Repair} is the best choice away from the feasibility limit: it matches the exact optimum in the main sweeps in under 1\,ms. It is deterministic, so a dead end at the limit is permanent. \textbf{The GA} solves somewhat more instances at the limit on some datasets, because its population explores several regions at once, but over 150 paired instances this quality difference is not always significant, and it is about 100 times slower. \textbf{GA+Greedy} combines the two; its advantage over Greedy-Repair is significant on QWS ($p<10^{-4}$) and both are equivalent on WS-DREAM where all core composers succeed on every instance. This suggests a practical rule: run Greedy-Repair first, and call the GA only if repair fails.
+The two requested composers behave differently. \textbf{Greedy-Repair} matches the exact optimum in the main sweeps in under 1\,ms. It is deterministic, so a dead end at the limit is permanent; this costs it 16\% of instances on QWS at $\rho=1$ but none on WS-DREAM. \textbf{The GA} explores several regions at once, but over 150 paired instances it is not significantly better than Greedy-Repair on QWS and is worse on WS-DREAM, while being about 100 times slower; on whole-dataset instances its fixed budget is clearly too small. \textbf{GA+Greedy} never does worse than its greedy seed and is significantly better than Greedy-Repair on QWS ($p=0.002$). This suggests a practical rule: run Greedy-Repair first, and call the GA only if repair fails.
 
 On real data, the composers differ only close to the feasibility limit. Relative tightness is what reveals this: under absolute $\tau$, a level such as 0.9 mixes solvable and unsolvable instances on QWS, so the comparison would rest on fewer instances.
 
-The exact MILP solved every main-sweep instance in at most 80\,ms, and every whole-dataset instance (E7) in at most 0.33\,s on QWS and 0.23\,s on WS-DREAM, excluding the bisection for $\tau^{*}$. It is the quality reference in this study, and at these sizes it is also a viable method. The heuristics remain useful where a linear model does not hold, such as parallel branches where latency is a maximum, or where millisecond decisions are needed for re-composition. These settings were not evaluated here.
+The exact MILP solved every main-sweep instance in at most 61\,ms, and every whole-dataset instance (E7) in at most 0.19\,s on QWS and 0.14\,s on WS-DREAM, excluding the bisection for $\tau^{*}$. With only two QoS rows linking the tasks, a basic solution of the LP relaxation leaves at most two tasks split between candidates, so the solver needs little branching. It is the quality reference in this study, and at these sizes it is also a viable method. The heuristics remain useful where a linear model does not hold, such as parallel branches where latency is a maximum, or where millisecond decisions are needed for re-composition. These settings were not evaluated here.
 
-\textbf{Threats to validity.} WS-DREAM reliability is an observed success ratio, and QWS also publishes a separate Latency attribute (median 11.9\,ms against 226.6\,ms for Response Time; Spearman 0.39); we use Response Time, and the loaders can switch columns for comparison. Services are grouped into tasks at random, because the datasets do not label their functions. Only sequential workflows were tested. The GA parameters (Table~\ref{tab:ga}) were fixed a priori and not tuned; a tuning study is left to future work. Runtimes were measured with 10 parallel worker processes, which contend for CPU: a single-worker re-run of the $\rho\ge0.95$ sweep gave 0.3--0.6 times the parallel runtimes (for example the GA at $\rho=1$: 14.9\,ms instead of 37\,ms on QWS). Relative comparisons between composers are unaffected, but the absolute runtimes in the tables are upper bounds.
+\textbf{Threats to validity.} Cost, which the original problem names, is not modelled, because neither dataset records a price; a derived price would not be a measurement. WS-DREAM reliability is an observed success ratio, and QWS also publishes a separate Latency attribute (median 11.9\,ms against 226.6\,ms for Response Time; Spearman 0.39); we use Response Time, and the loaders can switch columns for comparison. Services are grouped into tasks at random, because the datasets do not label their functions. Only sequential workflows were tested. The GA parameters (Table~\ref{tab:ga}) were fixed a priori and not tuned; a tuning study is left to future work. Runtimes were measured with 10 parallel worker processes, which contend for CPU: a single-worker re-run of the $\rho\ge0.95$ sweep gave 0.5--0.95 times the parallel runtimes (for example the GA at $\rho=1$: 25.7\,ms instead of 30.2\,ms on QWS). Relative comparisons between composers are unaffected, but the absolute runtimes in the tables are upper bounds.
 
 \section{Conclusion}\label{sec:conclusion}
-Following the proposed solution, we modeled candidate services with QoS vectors from QWS~2.0 and WS-DREAM, implemented a greedy and a GA-based composer, and compared their success rate and solution quality under varying constraint tightness, using an exact optimum as reference. Both composers met both constraints in every instance up to 98\% of the feasibility limit at the default size, matching the optimum exactly in the main sweeps. At the limit, the GA and the hybrid succeeded more often than Greedy-Repair on QWS, while Greedy-Repair was about 100 times faster. No single constraint bound (its critical tightness is 1 by construction), and the both-constraint limit lay below every individual limit, so the difficulty came from combining them. Future work will add parallel and loop workflows, time-varying QoS from WS-DREAM, and comparison with other metaheuristics.
+Following the proposed solution, we modeled candidate services with QoS vectors from QWS~2.0 and WS-DREAM, implemented a greedy and a GA-based composer, and compared their success rate and solution quality under varying constraint tightness, using an exact optimum as reference. Both composers met both constraints in every instance up to 98\% of the feasibility limit and matched the optimum in the main sweeps. At the limit, the hybrid succeeded most often; the plain GA was no better than Greedy-Repair on QWS and worse on WS-DREAM, while Greedy-Repair was about 100 times faster. No single constraint bound (its critical tightness is 1 by construction), and the joint limit lay below both single limits, so the difficulty came from combining them. Future work will add a measured cost attribute, parallel and loop workflows, time-varying QoS from WS-DREAM, and comparison with other metaheuristics.
 
 \FloatBarrier   % keep every figure and table before the references
 \section*{Code Availability}

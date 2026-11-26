@@ -1,4 +1,4 @@
-# Design: QoS-Aware Service Composition under Latency, Cost and Reliability Constraints
+# Design: QoS-Aware Service Composition under Latency and Reliability Constraints
 
 This document covers Phase 1 (problem model) and Phase 2 (composition algorithms).
 Each section names the source file that implements it.
@@ -10,13 +10,18 @@ another, for example *authenticate → fetch data → process → store → noti
 task, **M concrete candidate services** can do the work. They differ in QoS.
 
 A **composition** picks one candidate for each task. The composite service must meet
-three end-to-end constraints **at the same time**:
+two end-to-end constraints **at the same time**:
 
 | Attribute   | Constraint            | Better when |
 |-------------|-----------------------|-------------|
 | Latency     | `L(a) ≤ L_max` (ms)   | lower       |
-| Cost        | `C(a) ≤ C_max`        | lower       |
 | Reliability | `R(a) ≥ R_min`        | higher      |
+
+**Why no cost.** Topic 27 names latency, cost and reliability. Neither real dataset
+records a price, and an earlier version derived cost from AWS EC2 prices by throughput
+tier. That cost was a proxy, not a measurement, so it was removed (commit `b7591b2`).
+The model, solvers and experiments now use only the two measured attributes. Adding a
+third linear attribute back is a one-row change in the model and the MILP.
 
 Among the feasible compositions, we want the one with the highest overall utility.
 
@@ -25,7 +30,7 @@ Among the feasible compositions, we want the one with the highest overall utilit
 ### 2.1 Notation
 
 - Tasks `i = 1..N`; candidates `j = 1..M` for each task.
-- Candidate QoS vector `q_ij = (lat_ij, cost_ij, rel_ij)`.
+- Candidate QoS vector `q_ij = (lat_ij, rel_ij)`.
 - Composition `a = (a_1, …, a_N)` with `a_i ∈ {1..M}`. Implemented as an integer vector.
   The search space has `M^N` compositions; for N = 10 and M = 20 that is about 10^13.
 
@@ -33,7 +38,6 @@ Among the feasible compositions, we want the one with the highest overall utilit
 
 ```
 L(a) = Σ_i lat[i, a_i]
-C(a) = Σ_i cost[i, a_i]
 R(a) = Π_i rel[i, a_i]   ⇔   log R(a) = Σ_i log rel[i, a_i]
 ```
 
@@ -47,29 +51,27 @@ For each attribute, the best and worst aggregate values are:
 
 ```
 L_best = Σ_i min_j lat_ij        L_worst = Σ_i max_j lat_ij
-C_best = Σ_i min_j cost_ij       C_worst = Σ_i max_j cost_ij
 logR_best = Σ_i max_j log rel_ij logR_worst = Σ_i min_j log rel_ij
 ```
 
-Each best bound comes from optimising one attribute alone. The data has a built-in
-trade-off (§3), so no single composition reaches all three best bounds at once.
+Each best bound comes from optimising one attribute alone. Within a task the fastest
+service is usually not the most reliable one, so no single composition usually reaches
+both best bounds at once.
 
 ### 2.4 Utility (objective)
 
 Utility uses Simple Additive Weighting (SAW) over normalised aggregates, with weights
-`w = (w_L, w_C, w_R)` that sum to 1 (default 1/3 each):
+`w = (w_L, w_R)` that sum to 1 (default 1/2 each):
 
 ```
 U(a) = w_L (L_worst − L)/(L_worst − L_best)
-     + w_C (C_worst − C)/(C_worst − C_best)
      + w_R (log R − logR_worst)/(logR_best − logR_worst)        ∈ [0, 1]
 ```
 
-All three aggregates are sums over tasks, so U splits exactly into per-service terms:
+Both aggregates are sums over tasks, so U splits exactly into per-service terms:
 
 ```
 U(a) = Σ_i u[i, a_i],   u[i, j] = w_L (max_k lat_ik − lat_ij)/ΔL
-                                  + w_C (max_k cost_ik − cost_ij)/ΔC
                                   + w_R (log rel_ij − min_k log rel_ik)/ΔlogR
 ```
 
@@ -80,7 +82,7 @@ the problem hard.
 ### 2.5 Constraint violation
 
 ```
-V(a) = max(0, L − L_max)/ΔL + max(0, C − C_max)/ΔC + max(0, log R_min − log R)/ΔlogR
+V(a) = max(0, L − L_max)/ΔL + max(0, log R_min − log R)/ΔlogR
 ```
 
 `V(a) = 0` means the composition is feasible. A tolerance `FEAS_TOL = 1e-7` absorbs
@@ -95,14 +97,13 @@ tightness value `τ ∈ [0, 1]` places each bound between the worst and best agg
 
 ```
 L_max     = L_best    + (1 − τ)(L_worst    − L_best)
-C_max     = C_best    + (1 − τ)(C_worst    − C_best)
 log R_min = logR_best − (1 − τ)(logR_best  − logR_worst)
 ```
 
 - `τ = 0`: every composition is feasible. This is the unconstrained problem.
 - `τ = 1`: each bound equals the best value of its attribute alone. In practice no
-  composition meets all three.
-- τ can also be a triple, to tighten one attribute only (an ablation in Phase 3).
+  composition meets both.
+- τ can also be a pair, to tighten one attribute only (an ablation in Phase 3).
 
 `ProblemInstance.with_tightness(τ)` reuses the same candidate services with new
 bounds. Experiments therefore change only the constraints, not the data.
@@ -110,9 +111,9 @@ bounds. Experiments therefore change only the constraints, not the data.
 ### 2.7 Complexity
 
 This is a **Multi-choice Multi-dimensional Knapsack Problem (MMKP)**: pick one item
-from each of N classes, maximise total value, and respect three resource bounds.
-MMKP is NP-hard. So is our problem, because with a single cost constraint it reduces
-to the multiple-choice knapsack problem. Exact methods do not scale, which motivates
+from each of N classes, maximise total value, and respect two resource bounds.
+MMKP is NP-hard. So is our problem, because with the latency constraint alone it is
+the multiple-choice knapsack problem. Exact methods do not scale, which motivates
 the greedy and GA heuristics.
 
 ## 3. Real QoS data (`qos/datasets.py`)
@@ -125,16 +126,13 @@ because the QWS licence does not allow redistribution.
 |---|---|---|
 | Latency | Response Time (ms), measured | Response time seen by one user (ms), measured |
 | Reliability | Reliability (%) / 100, measured | Share of users whose call returned a valid value (the dataset marks the rest `-1`) |
-| Cost | AWS EC2 t3 hourly price, by throughput tier | Same |
 | Cleaning | No rows dropped | Services valid for under 50 % of users dropped (248) |
 
-**Cost.** Neither dataset records a price. Each service is ranked by its measured
-throughput, which indicates provisioned capacity. The ranking is split into six equal
-groups, mapped to the AWS EC2 t3 sizes nano, micro, small, medium, large and xlarge
-(on-demand, Linux, us-east-1: $0.0052, $0.0104, $0.0208, $0.0416, $0.0832 and $0.1664
-per hour). A composite's cost is therefore its hourly hosting cost. This gives a real
-trade-off: higher-priced services have lower latency (Spearman ρ = −0.35 on QWS,
-−0.54 on WS-DREAM).
+**No price attribute.** Neither dataset records a price, so cost is not modelled.
+Across all services, latency and reliability are only weakly related (Spearman
+ρ = −0.06 on QWS, −0.22 on WS-DREAM: slower services are slightly less reliable), but
+within one task the fastest and the most reliable candidates usually differ, which is
+what makes the two constraints conflict near the limit.
 
 **Instances** (`make_instance`):
 - N × M distinct services are drawn without replacement and split at random into N
@@ -235,7 +233,7 @@ generation) feeds the convergence plots.
   - Variables: `x_ij ∈ {0, 1}`.
   - Objective: maximise `Σ u_ij x_ij`.
   - Choice constraint: `Σ_j x_ij = 1` for every task.
-  - QoS constraints: three linear rows, with reliability in log form.
+  - QoS constraints: two linear rows, with reliability in log form.
 
   The model is exact because everything is linear (§2.2, §2.4). It gives the true
   optimum, which defines the **optimality gap**. It also proves infeasibility, so
@@ -253,9 +251,9 @@ generation) feeds the convergence plots.
     0.01 % of the true optimum, and on rare instances a heuristic finds a marginally
     better composition.
 
-  **Why the MILP is fast here.** Besides the N one-per-task rows, only K = 3 QoS rows
-  link the tasks. A basic optimal solution of the LP relaxation has at most N + 3
-  nonzero variables, and every task needs at least one. So at most 3 tasks are split
+  **Why the MILP is fast here.** Besides the N one-per-task rows, only K = 2 QoS rows
+  link the tasks. A basic optimal solution of the LP relaxation has at most N + 2
+  nonzero variables, and every task needs at least one. So at most 2 tasks are split
   between candidates, and the rest are already integral. The solver therefore needs
   very little branching, even on whole datasets.
 - **Brute force.** Full enumeration for M^N ≤ 2·10^6. It is used only to check the
@@ -277,7 +275,7 @@ generation) feeds the convergence plots.
 
 **Relative tightness.** Absolute τ is a poor experimental axis, because the feasibility
 limit differs between instances and datasets. For N=10 and M=20, the limit averages
-τ ≈ 0.90 on QWS and τ ≈ 0.96 on WS-DREAM. Below it the constraints barely bind; above
+τ ≈ 0.96 on QWS and τ ≈ 0.99 on WS-DREAM. Below it the constraints barely bind; above
 it nothing is solvable.
 
 Each instance's **critical tightness τ\*** is the largest τ that still has a feasible
@@ -290,15 +288,15 @@ Sweeps (`experiments/run_experiments.py`; results in `results/ANALYSIS.md`):
 2. **E1_relative:** ρ from 0.5 to 1.0.
 3. **E2_tasks:** N ∈ {5, 10, 20, 40} at ρ = 0.95.
 4. **E3_candidates:** M ∈ {10, 20, 50, 100} at ρ = 0.95.
-5. **E4_attribute:** each single constraint, each pair, and all three together, at
-   0.9 and 1.0 × the all-three limit τ\* (a 1.2 level would exceed the valid range
-   [0,1] and clamps to τ = 1, where a single constraint is feasible by construction).
+5. **E4_attribute:** each single constraint and both together, at 0.9 and 1.0 × the
+   joint limit τ\* (a 1.2 level would exceed the valid range [0,1] and clamps to τ = 1,
+   where a single constraint is feasible by construction).
 5b. **E4_critical:** bisects each subset's own critical tightness τ\*_S with the
    exact solver (`critical_tightness` accepts a mask); singles always reach 1.0.
 6. **E5_handling:** GA with Deb's rules against static penalties λ ∈ {1, 10, 100}.
 7. **E6_convergence:** GA and GA+Greedy curves at N=20, M=30.
 7b. **E8_limit:** 150 instances at ρ ∈ {0.98, 0.99, 1.0} (`--limit-runs`).
-7c. **E9_weights:** skewed utility weights (one attribute at 0.6) at ρ ∈ {0.95, 1.0}.
+7c. **E9_weights:** skewed utility weights (0.7/0.3 and 0.3/0.7) at ρ ∈ {0.95, 1.0}.
 8. **E7_full** (`experiments/run_full_dataset.py`): whole-dataset instances, using
    2,500 QWS services as 10 × 250 or 50 × 50, and 5,500 WS-DREAM services (one user) as
    10 × 550 or 50 × 110, at ρ ∈ {0.90, 0.95, 0.98, 1.0}.
@@ -308,7 +306,7 @@ Each setting runs 30 instances with fixed seeds, on each dataset
 
 ## 6. Validation (`tests/`)
 
-73 unit tests run on real QWS instances, plus a hand-computed 2×2 example. They check:
+71 unit tests run on real QWS instances, plus a hand-computed 2×2 example. They check:
 - aggregation against hand computation;
 - the SAW utility against its closed form, staying within [0, 1];
 - the violation definition, and the τ edge cases (τ = 0 makes everything feasible;
@@ -320,7 +318,7 @@ Each setting runs 30 instances with fixed seeds, on each dataset
 - the GA staying within 5 % of the optimum on medium instances;
 - every composer reporting infeasible on an impossible instance;
 - that critical tightness is the exact feasibility threshold, checked against brute force;
-- the dataset loaders: valid value ranges, price tiers, reproducible instances with
+- the dataset loaders: valid value ranges, reproducible instances with
   distinct services, and services never repeated within one task in very large
   instances.
 
@@ -331,9 +329,9 @@ Each setting runs 30 instances with fixed seeds, on each dataset
   handles any aggregation unchanged. The MILP and the greedy swap table rely on
   additive aggregation.
 - QoS values are static, known in advance and deterministic.
-- Cost is derived from a public price list by throughput tier, not measured per service.
+- Cost is not modelled, because neither dataset records a price.
 - WS-DREAM reliability is an observed success ratio, used as a proxy.
 - Services are grouped into tasks at random, because the datasets do not label their
   functions.
-- Only three QoS constraints are modelled. With more constraints, the LP relaxation can
+- Only two QoS constraints are modelled. With more constraints, the LP relaxation can
   leave more tasks fractional, and the MILP may slow down. This has not been tested.

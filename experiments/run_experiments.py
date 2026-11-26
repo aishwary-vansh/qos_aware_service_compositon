@@ -5,7 +5,7 @@ Experiments (each over --runs random instances, fixed seeds):
   E1_relative    the same vs relative tightness rho = tau / tau_star
   E2_tasks       scalability in the number of tasks N
   E3_candidates  scalability in the number of candidates per task M
-  E4_attribute   single constraints and pairs vs all three together
+  E4_attribute   single constraints vs both together
   E4_critical    per-subset critical tightness tau*_S (MILP bisection only)
   E5_handling    GA constraint handling: Deb's rules vs static penalty
   E6_convergence GA and GA+Greedy convergence (full 300 generations)
@@ -83,7 +83,7 @@ ATTRIBUTE_MODES = {
     "reliability only": lambda t: (0.0, t),
     "latency + reliability": lambda t: (t, t),
 }
-# E4 levels, relative to the instance's all-three critical tightness tau_star.
+# E4 levels, relative to the instance's joint critical tightness tau_star.
 # Every level is multiplied by tau_star and clamped to [0, 1] (the valid range
 # of tightness). Since tau* is ~0.9, level 1.2 always clamps to tau = 1.0, the
 # attribute's own best aggregate, so a SINGLE constraint is feasible there by

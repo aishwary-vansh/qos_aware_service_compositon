@@ -280,7 +280,7 @@ ATTRIBUTE_TICKS = ["Lat.", "Rel.", "Lat.+\nRel."]
 
 
 def fig_attribute(s: pd.DataFrame, df: pd.DataFrame, figs: pathlib.Path):
-    """Single constraints, pairs and all three, at levels relative to the all-three tau_star."""
+    """Single constraints and both together, at levels relative to the joint tau_star."""
     names = ["Greedy-Local", "Greedy-Repair", "GA", "GA+Greedy"]
     levels = sorted(s["level"].unique())
     fig, axes = plt.subplots(len(levels), 1, figsize=(7.6, 2.2 * len(levels) + 0.6), sharey=True)
@@ -302,12 +302,12 @@ def fig_attribute(s: pd.DataFrame, df: pd.DataFrame, figs: pathlib.Path):
             if frac == 0:
                 ax.text(xi, 0.5, "none\nsolvable", ha="center", va="center", fontsize=7,
                         color=INK_2)
-        ax.set_title(f"Tightened attributes at τ = {level} × τ* (τ* = all-three limit)",
+        ax.set_title(f"Tightened attributes at τ = {level} × τ* (τ* = joint limit)",
                      loc="left")
         ax.set_ylabel("Success rate")
     handles, labels = np.atleast_1d(axes)[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=5, bbox_to_anchor=(0.5, 0.0))
-    fig.suptitle("Single constraints, pairs and all three together", x=0.01, ha="left",
+    fig.suptitle("Single constraints vs both together", x=0.01, ha="left",
                  fontweight="bold", fontsize=10)
     fig.tight_layout(rect=(0, 0.05, 1, 1))
     save(fig, figs, "fig7_single_vs_multi_constraint")

@@ -1,4 +1,4 @@
-# QoS-Aware Service Composition under Latency, Cost and Reliability Constraints
+# QoS-Aware Service Composition under Latency and Reliability Constraints
 
 **Authors:** Aishwary Vansh and Soham Biswas, Dept. of Computer Science and Engineering,
 Indian Institute of Information Technology Sri City, Sri City, India
@@ -18,25 +18,27 @@ evaluated on two real QoS datasets: **QWS 2.0** and **WS-DREAM**. The report is
   under different constraint tightness.
 
 A composite service is a chain of tasks. Each task can be served by several candidate
-services that differ in latency, cost and reliability. We pick one service per task so
-that the whole chain meets three limits at once:
+services that differ in latency and reliability. We pick one service per task so that
+the whole chain meets two limits at once:
 - end-to-end latency under a maximum;
-- total cost under a budget;
 - overall reliability above a minimum.
+
+**Scope note: cost is not modelled.** Topic 27 names latency, cost and reliability.
+Neither real dataset records a price. An earlier version derived cost from AWS EC2
+prices by throughput tier, but that was a proxy, not a measurement, so it was removed
+(commit `b7591b2`). The study uses only the two attributes both datasets measure.
 
 10 tasks with 20 candidates each already give about 10^13 possible compositions.
 
 ## What we did
 
-1. **Built the problem model** (`qos/model.py`). Latency and cost add up across tasks,
-   and reliability multiplies, computed as a sum of logs. The model also defines a
+1. **Built the problem model** (`qos/model.py`). Latency adds up across tasks, and
+   reliability multiplies, computed as a sum of logs. The model also defines a
    weighted utility in [0, 1] and a normalised constraint violation.
 2. **Loaded two real QoS datasets** (`qos/datasets.py`):
    - **QWS 2.0:** 2,507 real web services, with measured response time and reliability.
    - **WS-DREAM:** 339 users calling 5,825 real web services. It gives measured response
      time per user, and reliability as the share of users whose call succeeded.
-   - **Cost:** neither dataset has a price, so each service gets the real AWS EC2 t3
-     hourly price matching its measured throughput tier.
 3. **Implemented the two required composers:**
    - **Greedy-Repair:** starts from the best service per task, swaps services until all
      limits hold, then improves utility while staying feasible.
@@ -51,17 +53,17 @@ that the whole chain meets three limits at once:
 5. **Controlled the tightness.** Each instance's feasibility limit τ\* is found exactly.
    Experiments sweep the relative tightness ρ = τ/τ\* up to 1, the edge of feasibility.
 6. **Ran the main experiments on each dataset** (E1–E6, E8, E9; 30 instances per
-   setting, 150 in E8; 2,220 instances per dataset, 2,460 with E7): tightness, scalability in tasks and candidates, single
-   constraints against pairs against all three (with each subset's own critical
-   tightness bisected by the exact solver), GA constraint handling, GA convergence,
+   setting, 150 in E8; 2,220 instances per dataset, 2,460 with E7): tightness,
+   scalability in tasks and candidates, each single constraint against both together
+   (with each subset's own critical tightness bisected by the exact solver), GA constraint handling, GA convergence,
    a 150-instance sweep at ρ ∈ {0.98, 0.99, 1.0}, and skewed utility weights. Paired
    Wilcoxon tests check the main differences.
 7. **Ran a whole-dataset experiment** (E7, 240 instances per dataset). Each instance uses
    almost the entire dataset as candidates: 2,500 QWS services, or 5,500 WS-DREAM
    services for one user.
-8. **Validated the code** with 73 unit tests.
+8. **Validated the code** with 71 unit tests.
 9. **Wrote the IEEE report** (`report/`). It is 7 pages, follows Topic 27 point by point,
-   covers E1–E9 on both datasets, and has 15 references checked against their sources.
+   covers E1–E9 on both datasets, and has 14 references checked against their sources.
 
 ## Key results
 
@@ -69,36 +71,42 @@ Success rate, N = 10 tasks and M = 20 candidates, 30 instances per value:
 
 | Composer | QWS, ρ = 0.98 | QWS, ρ = 1.0 | WS-DREAM, ρ = 0.98 | WS-DREAM, ρ = 1.0 | Runtime |
 |---|---|---|---|---|---|
-| Greedy-Local | 23 % | 0 % | 80 % | 0 % | 0.1 ms |
-| Greedy-Repair | 100 % | 63 % | 100 % | 63 % | under 1 ms |
-| GA | 100 % | 70 % | 100 % | 83 % | 28–45 ms |
-| GA+Greedy | 100 % | 90 % | 100 % | 80 % | 21–31 ms |
-| Random | 0 % | 0 % | 3 % | 0 % | about 15 ms |
+| Greedy-Local | 100 % | 3 % | 100 % | 27 % | 0.1 ms |
+| Greedy-Repair | 100 % | 90 % | 100 % | 100 % | 0.2–0.3 ms |
+| GA | 100 % | 87 % | 100 % | 100 % | 26–32 ms |
+| GA+Greedy | 100 % | 97 % | 100 % | 100 % | 19–21 ms |
+| Random | 0 % | 0 % | 60 % | 0 % | 8–9 ms |
 
-- **Combining constraints is what makes it hard.** No single constraint binds (its
-  critical tightness is 1 by construction), and the all-three limit (0.904 on QWS,
-  0.962 on WS-DREAM) lies below every pair's limit.
-- **Greedy-Repair is fastest.** It is optimal or within 0.023 % of the optimum up to
-  ρ = 0.98, but it is the weakest of the three at the exact feasibility limit.
-- **The GA and the hybrid are more robust at the limit.** Over the 150 paired instances
-  at ρ = 1, GA+Greedy beats Greedy-Repair on both datasets (p < 10⁻⁴); the plain GA's
-  smaller lead is not significant (p = 0.14 and 0.15).
-- **Naive methods fail.** Greedy-Local and Random break down as constraints tighten.
+- **Combining the two constraints is what makes it hard.** A single constraint never
+  binds (its critical tightness is 1 by construction); the joint limit is 0.963 on QWS
+  and 0.993 on WS-DREAM.
+- **Up to ρ = 0.98 every core composer is optimal.** Greedy-Repair, the GA and
+  GA+Greedy succeed on every instance with a mean gap below 0.001 %.
+- **At the limit (150 paired instances, E8):**
+  - QWS: Greedy-Repair 84 %, GA 88 %, GA+Greedy 90 %, GA with penalty λ = 1 95 %.
+    GA+Greedy beats Greedy-Repair (p = 0.002); GA vs Greedy-Repair is not significant
+    (p = 0.33).
+  - WS-DREAM: Greedy-Repair and GA+Greedy 100 %, GA 96 %. Here Greedy-Repair beats the
+    plain GA (p = 0.003).
+- **WS-DREAM is nearly easy with two constraints.** Its joint limit is 0.993, and every
+  core composer except the plain GA solves every instance even at ρ = 1.
+- **Naive methods fail only at the very edge.** Greedy-Local works up to ρ = 0.98 and
+  fails at ρ = 1; Random collapses from ρ = 0.95 on QWS.
 
 **Whole datasets (E7).** 10 or 50 tasks over almost all services, up to about 10^102
 possible compositions:
 
 | | QWS 2.0 (2,500 services) | WS-DREAM (5,500 services) |
 |---|---|---|
-| Exact MILP | Optimal in all 240 instances, slowest solve 0.33 s | Optimal in all 240, slowest solve 0.23 s |
-| Greedy-Repair at ρ ≤ 0.98 | 100 % success, gap ≤ 0.004 %, 0.3–1.3 ms | 100 % success, gap 0 %, 0.3–0.5 ms |
-| Greedy-Repair at ρ = 1 | 63–67 % | 90 % |
-| GA at ρ = 1 | 0–13 % | 0–23 % |
+| Exact MILP | Optimal in all 240 instances, slowest solve 0.19 s | Optimal in all 240, slowest solve 0.14 s |
+| Greedy-Repair at ρ ≤ 0.98 | 100 % success, optimal, 0.2–1.4 ms | 100 % success, optimal, 0.2–0.5 ms |
+| Greedy-Repair at ρ = 1 | 83–90 % | 100 % |
+| GA at ρ = 1 | 0–20 % | 40–83 % |
 
-- **The exact solver stays fast on whole datasets.** With only three QoS constraints
-  linking the tasks, the LP relaxation leaves very few tasks fractional, so the MILP
+- **The exact solver stays fast on whole datasets.** With only two QoS constraints
+  linking the tasks, the LP relaxation leaves at most two tasks fractional, so the MILP
   barely needs to search.
-- **Greedy-Repair scales best:** near-optimal in about 1 ms.
+- **Greedy-Repair scales best:** optimal or near-optimal in about 1 ms.
 - **A GA with a fixed budget does not scale** to these search spaces.
 
 Full results: [`results/ANALYSIS.md`](results/ANALYSIS.md).
@@ -108,7 +116,7 @@ Full results: [`results/ANALYSIS.md`](results/ANALYSIS.md).
 ```
 qos/
   model.py              aggregation, utility, violation, tightness
-  datasets.py           QWS 2.0 and WS-DREAM loaders, price-based cost, instances
+  datasets.py           QWS 2.0 and WS-DREAM loaders, instances
   composers/
     greedy.py           Greedy-Local, Greedy-Repair
     ga.py               Genetic algorithm and GA+Greedy hybrid
@@ -204,8 +212,6 @@ pdflatex report.tex
   non-commercial use. Cite their ICCCN 2007 and WWW 2008 papers.
 - **WS-DREAM dataset 1:** Zheng, Zhang and Lyu, Zenodo record 1133476. MIT licence. Cite
   Zheng et al., IEEE Transactions on Services Computing, 2014.
-- **Prices:** AWS EC2 t3 on-demand, Linux, us-east-1. Check them against the AWS pricing
-  page before publishing.
 
 ## Tool choice
 
@@ -216,7 +222,7 @@ runs.
 
 ## Limitations
 
-- Cost is derived from a price list by throughput tier, not measured per service.
+- Cost is not modelled, because neither dataset records a price. Topic 27 names it.
 - WS-DREAM reliability is an observed success ratio, used as a proxy.
 - Services are grouped into tasks at random, because the datasets do not label their
   functions.
@@ -237,7 +243,7 @@ runs.
 
 **Upgrades that matter most:**
 - published baselines (PSO, Grey Wolf Optimizer, a GA with 10× the budget);
-- a proof that the MILP relaxation leaves at most K = 3 tasks fractional;
+- a proof that the MILP relaxation leaves at most K = 2 tasks fractional;
 - more QoS constraints or parallel workflows, to show where exact solving slows down;
 - for edge venues, an edge-versus-cloud setting with energy as an attribute.
 
@@ -247,7 +253,7 @@ runs.
 |---|---|
 | Source code and experiment scripts | Done |
 | Results, graphs and tables (both datasets) | Done |
-| Technical report | Done: `report/report.pdf`, 7 pages, IEEE format, covers E1–E9 including E7, with the GitHub link in Code Availability |
+| Technical report | Done: `report/report.pdf`, 7 pages, IEEE format, two constraints (latency, reliability), covers E1–E9 including E7, with the GitHub link in Code Availability |
 | Presentation slides | Not started |
 | Individual viva | Scheduled by the instructor |
 | Peer evaluation form | If requested by the instructor |
